@@ -583,8 +583,9 @@ folder next to the `.app` when you want data to travel with the bundle.
   response, including the `httpx`/`httpcore` details of libraries that create
   their own clients.
 * Device activation and re-activation need an `apns-device` endpoint: set its
-  URL and bearer key in *Settings → Maintenance → APNs device*. The service URL
-  is the deployed Supabase function, for example
+  URL and the project's Supabase auth key (anon or publishable, verified by the
+  function's default JWT check) in *Settings → Maintenance → APNs device*. The
+  service URL is the deployed Supabase function, for example
   `https://<ref>.supabase.co/functions/v1/apns-device`; the request/response
   contract is in [APNs device activation](docs/apns-device-activation.md).
 * *Settings → Remove all data* deletes the identity, history, images, logs,

@@ -45,11 +45,22 @@ Both values live in *Settings → Maintenance → APNs device* and are stored in
 | Field | Value |
 |---|---|
 | URL | `https://<project-ref>.supabase.co/functions/v1/apns-device` |
-| Key | the deployment's `APNS_DEVICE_TOKEN`, sent as `Authorization: Bearer <key>` |
+| Key | the project's Supabase auth key — the legacy anon JWT or the publishable key |
 
-They must be set together or not at all; with either one missing, activation
-fails fast with *"APNs device signing is not configured"*. `http://` is accepted
-as well as `https://`, so a local `supabase functions serve` works too.
+The function is deployed with Supabase's default JWT verification, so the key is
+the project's standard Supabase auth key — the same one used for the Realtime
+room. There is no function-specific or static token: the API gateway verifies
+the bearer JWT before the function runs.
+
+This client always sends the key as `Authorization: Bearer <key>`. A publishable
+key (`sb_publishable_…`) is not a JWT and is normally sent on the `apikey`
+header, but the platform's `verify_jwt` check accepts it on either header, so
+both key formats work here.
+
+URL and key must be set together or not at all; with either one missing,
+activation fails fast with *"APNs device signing is not configured"*. `http://`
+is accepted as well as `https://`, so a local `supabase functions serve` works
+too.
 
 ## API contract
 
@@ -59,8 +70,10 @@ Every response is the Bark envelope:
 { "code": 202, "message": "workflow dispatched", "data": { }, "timestamp": 1762732800 }
 ```
 
-Both calls require `Authorization: Bearer <APNS_DEVICE_TOKEN>` and
-`content-type: application/json`.
+Both calls require `Authorization: Bearer <anon key>` and
+`content-type: application/json`. A missing or invalid key is rejected by the
+Supabase API gateway with `401` before the function is reached; that response is
+the gateway's, not the Bark envelope.
 
 ### `POST /functions/v1/apns-device` — start a run
 
@@ -84,7 +97,7 @@ key.
 | Status | Meaning |
 |---|---|
 | `400` | missing/invalid body: `activation_info` is not standard base64, over 32 KiB of plist, or `mode` is not `sign`/`activate`; `udid` must be 8–64 alphanumeric/hyphen characters |
-| `401` | wrong or missing bearer token (`www-authenticate: Bearer realm="apns-device"`) |
+| `401` | missing or invalid Supabase JWT (gateway rejection) |
 | `413` | `activation_info` exceeds 32 KiB decoded |
 | `502` | GitHub API refused the dispatch (bad `GITHUB_TOKEN`, repository or ref) |
 | `503` | the function is missing a required secret; the message names it |
@@ -115,7 +128,7 @@ A failed run still returns its artifact when one exists: the envelope stays
 
 | Status | Meaning |
 |---|---|
-| `401` | wrong or missing bearer token |
+| `401` | missing or invalid Supabase JWT (gateway rejection) |
 | `404` | unknown run id, or GitHub no longer knows it |
 | `502` | GitHub API or artifact download failed, or the artifact is not a readable zip / `device-info.json` |
 | `410` | the artifact has expired (the workflow keeps it for one day) |
@@ -123,15 +136,19 @@ A failed run still returns its artifact when one exists: the envelope stays
 ## Deploying the service
 
 Deployment is entirely in the `bark-supabase` repository; this client only needs
-the URL and bearer token.
+the URL and the project's auth key.
 
 ```bash
-supabase functions deploy apns-device --no-verify-jwt
+supabase functions deploy apns-device
 supabase secrets set \
   GITHUB_TOKEN=<pat with actions:write + actions:read> \
-  GITHUB_REPOSITORY=<owner/repo> \
-  APNS_DEVICE_TOKEN=<bearer secret>
+  GITHUB_REPOSITORY=<owner/repo>
 ```
+
+JWT verification stays on (the deploy default), so callers authenticate with the
+project's anon key through the gateway. Do not deploy with `--no-verify-jwt`:
+the function would then accept unauthenticated callers and could spend runner
+minutes for anyone who knows its URL.
 
 Optional: `GITHUB_WORKFLOW` (default `apns-device.yml`), `GITHUB_REF` (default
 `main`), `APNS_DEVICE_ARTIFACT` (default `apns-device-info`), `GITHUB_API_URL`
@@ -153,7 +170,7 @@ OS-version-specific; a run takes minutes, which is why the API is two calls.
 | Symptom in the log / UI | Cause | What to do |
 |---|---|---|
 | `APNs device signing is not configured` | URL or key missing | Set both in *Settings → Maintenance → APNs device* |
-| `apns-device signing failed: unauthorized` | bearer key mismatch | Copy `APNS_DEVICE_TOKEN` again |
+| `apns-device signing failed: <gateway message>` (e.g. `Invalid JWT`, `missing sub claim`) | the service key is not a valid Supabase key for this project, or the project rotated its keys | Paste the project's current anon or publishable key |
 | `apns-device signing failed: github api <n>: <message>` | the deployment's `GITHUB_TOKEN`, `GITHUB_REPOSITORY` or `GITHUB_REF` is wrong, or the token lacks `actions: write`/`actions: read` | Fix the function secrets |
 | `apns-device signing failed: <variable> is required but was not provided` | the function is deployed without that secret | `supabase secrets set` it |
 | `apns-device did not return a workflow run id` | a `2xx` without `data.id` | Check the function deployment/version |
@@ -169,8 +186,10 @@ each outbound request/response (tokens, certificates and bodies are redacted).
 
 ## Security notes
 
-* The bearer token is a credential: it can dispatch workflow runs in the
-  deployment's repository. Treat it like the Bark device key.
+* The service key is the project's Supabase anon key. Supabase clients ship it
+  by design, but here it lets the holder dispatch workflow runs in the
+  deployment's repository, so it is only as private as the project's auth key
+  — that is the trade-off for using the default JWT verification.
 * `sign` mode never sees the private key. `activate` mode writes the private key
   and Albert's response into a workflow artifact — on a public repository that
   artifact is public, so leave `activate` disabled unless you need it.

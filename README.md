@@ -7,8 +7,10 @@ and recall (delete) support.
 
 * **No Apple account is used.** The app performs an anonymous Apple device
   activation (signed by the `apns-device` service from the companion
-  `bark-supabase` project) and receives pushes the same way the Bark iOS app
-  does.
+  [`bark-supabase`](https://github.com/lichon/bark-supabase) project) and
+  receives pushes the same way the Bark iOS app does. See
+  [APNs device activation](docs/apns-device-activation.md) for the flow and the
+  service API.
 * **Your pushes keep working unchanged.** Existing senders (the Bark iPhone app,
   `curl`, scripts, shortcuts) keep using the same server and device key.
 * **Portable by default.** Unpack a folder and run the app; no installer and no
@@ -583,7 +585,8 @@ folder next to the `.app` when you want data to travel with the bundle.
 * Device activation and re-activation need an `apns-device` endpoint: set its
   URL and bearer key in *Settings → Maintenance → APNs device*. The service URL
   is the deployed Supabase function, for example
-  `https://<ref>.supabase.co/functions/v1/apns-device`.
+  `https://<ref>.supabase.co/functions/v1/apns-device`; the request/response
+  contract is in [APNs device activation](docs/apns-device-activation.md).
 * *Settings → Remove all data* deletes the identity, history, images, logs,
   settings, webhook rules, the autostart entry and the `barkpc:` registration.
 

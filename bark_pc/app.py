@@ -62,6 +62,7 @@ from .core.models import (
 from .images.cache import ImageStore
 from .images.fetcher import ImageFetcher
 from .platform.windows.autostart import WindowsAutostart, repair_decision
+from .platform.windows.hotkey import GlobalHotkey
 from .platform.windows.secrets import get_store
 from .platform.windows.session import WindowsSessionState
 from .platform.windows.single_instance import SingleInstanceManager
@@ -171,6 +172,7 @@ class BarkApp:
 
         self.shell = None  # created by `run()` (needs the main thread)
         self.tray: TrayController | None = None
+        self.hotkey: GlobalHotkey | None = None
         self.history_window = None
         self.settings_dialog = None
         self.routing_dialog = None
@@ -208,6 +210,7 @@ class BarkApp:
             self.shell = AppShell(on_close_to_tray=self._on_close_to_tray)
             self.shell.create()
             self._start_tray()
+            self._start_hotkey()
 
         self.fetcher.start()
         self._start_ingest()
@@ -350,6 +353,15 @@ class BarkApp:
         )
         self.tray.start()
         self.tray.set_unread(self.db.unread_count())
+
+    def _start_hotkey(self) -> None:
+        self.hotkey = GlobalHotkey(on_hotkey=self._on_global_hotkey)
+        self.hotkey.register(self.settings.hotkey)
+
+    def _on_global_hotkey(self) -> None:
+        # Runs on the hotkey pump thread; hop onto the Tk thread to show the
+        # main message window.
+        self._on_ui(self.open_history)
 
     def _on_ui(self, func) -> None:
         if self.shell is not None:
@@ -979,10 +991,13 @@ class BarkApp:
             self.settings.ancs_adapter_name,
         )
         previous_log_level = self.settings.log_level
+        previous_hotkey = self.settings.hotkey
         self.settings = settings
         if previous_log_level != settings.log_level:
             self.log = build_logger(self.paths.log_path, level=settings.log_level)
             self.log.info("log level changed to %s", settings.log_level)
+        if previous_hotkey != settings.hotkey and self.hotkey is not None:
+            self.hotkey.register(settings.hotkey)
         self.image_store.cache_limit_mb = settings.image_cache_mb
         self.notifier.toasts_enabled = settings.toasts_enabled
         self.notifier.hide_preview = settings.hide_preview_text
@@ -1642,6 +1657,9 @@ class BarkApp:
             self.tts.shutdown(timeout=1.0)
         except Exception:  # pragma: no cover - shutdown must continue
             pass
+        if self.hotkey is not None:
+            self.hotkey.stop()
+            self.hotkey = None
         if self.tray is not None:
             self.tray.stop()
             self.tray = None

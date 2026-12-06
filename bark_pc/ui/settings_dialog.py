@@ -34,6 +34,7 @@ from ..core.config import (
     validate_supabase_url,
 )
 from ..core.models import now_ms
+from ..platform.hotkey import parse_hotkey
 from ..tts import DEFAULT_TTS_PROVIDER, PROVIDER_LABEL_TO_NAME, PROVIDER_LABELS, TTS_PROVIDERS
 
 logger = logging.getLogger("bark_pc.ui.settings")
@@ -491,10 +492,28 @@ class SettingsDialog:
 
         ttk.Separator(tab).grid(row=7, column=0, columnspan=2, sticky="ew", pady=(10, 6))
 
-        ttk.Label(tab, text="Logging", style="Subtitle.TLabel").grid(
+        ttk.Label(tab, text="Global hotkey", style="Subtitle.TLabel").grid(
             row=8, column=0, columnspan=2, sticky="w", pady=(0, 4)
         )
-        ttk.Label(tab, text="Log level").grid(row=9, column=0, sticky="w")
+        ttk.Label(tab, text="Shortcut").grid(row=9, column=0, sticky="w")
+        self.hotkey_var = tk.StringVar()
+        ttk.Entry(tab, textvariable=self.hotkey_var, width=20).grid(
+            row=9, column=1, sticky="w", pady=2
+        )
+        ttk.Label(
+            tab,
+            text="Shows the message window from anywhere, e.g. Ctrl+Alt+M. "
+            "Leave empty to disable.",
+            style="Muted.TLabel",
+            justify="left",
+        ).grid(row=10, column=0, columnspan=2, sticky="w", pady=(2, 0))
+
+        ttk.Separator(tab).grid(row=11, column=0, columnspan=2, sticky="ew", pady=(10, 6))
+
+        ttk.Label(tab, text="Logging", style="Subtitle.TLabel").grid(
+            row=12, column=0, columnspan=2, sticky="w", pady=(0, 4)
+        )
+        ttk.Label(tab, text="Log level").grid(row=13, column=0, sticky="w")
         self.log_level_var = tk.StringVar(value="info")
         ttk.Combobox(
             tab,
@@ -502,36 +521,36 @@ class SettingsDialog:
             values=list(LOG_LEVELS),
             state="readonly",
             width=12,
-        ).grid(row=9, column=1, sticky="w")
+        ).grid(row=13, column=1, sticky="w")
         ttk.Label(
             tab,
             text="Debug also records every outbound HTTP request and response.",
             style="Muted.TLabel",
             justify="left",
-        ).grid(row=10, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        ).grid(row=14, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
-        ttk.Separator(tab).grid(row=11, column=0, columnspan=2, sticky="ew", pady=(10, 6))
+        ttk.Separator(tab).grid(row=15, column=0, columnspan=2, sticky="ew", pady=(10, 6))
 
         ttk.Label(tab, text="APNs device (activation)", style="Subtitle.TLabel").grid(
-            row=12, column=0, columnspan=2, sticky="w", pady=(0, 4)
+            row=16, column=0, columnspan=2, sticky="w", pady=(0, 4)
         )
-        ttk.Label(tab, text="Service URL").grid(row=13, column=0, sticky="w")
+        ttk.Label(tab, text="Service URL").grid(row=17, column=0, sticky="w")
         self.apns_device_url_var = tk.StringVar()
         ttk.Entry(tab, textvariable=self.apns_device_url_var, width=34).grid(
-            row=13, column=1, sticky="ew", pady=2
+            row=17, column=1, sticky="ew", pady=2
         )
-        ttk.Label(tab, text="Service key").grid(row=14, column=0, sticky="w")
+        ttk.Label(tab, text="Service key").grid(row=18, column=0, sticky="w")
         self.apns_device_key_var = tk.StringVar()
         ttk.Entry(
             tab, textvariable=self.apns_device_key_var, width=34, show="*"
-        ).grid(row=14, column=1, sticky="ew", pady=2)
+        ).grid(row=18, column=1, sticky="ew", pady=2)
         ttk.Label(
             tab,
             text="Needed for first-time activation and re-activation.\n"
             "For example https://project.supabase.co/functions/v1/apns-device",
             style="Muted.TLabel",
             justify="left",
-        ).grid(row=15, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        ).grid(row=19, column=0, columnspan=2, sticky="w", pady=(2, 0))
         tab.columnconfigure(1, weight=1)
 
     # -- values ------------------------------------------------------------ #
@@ -564,6 +583,7 @@ class SettingsDialog:
         self._sync_ancs_buttons()
         self.autostart_var.set(bool(settings.autostart_enabled))
         self.log_level_var.set(settings.log_level)
+        self.hotkey_var.set(settings.hotkey)
         self.apns_device_url_var.set(settings.apns_device_url)
         self.apns_device_key_var.set(settings.apns_device_key)
         self.tts_var.set(bool(settings.tts_enabled))
@@ -639,6 +659,7 @@ class SettingsDialog:
         return {
             "server_url": server_url,
             "push_topic": self.topic_var.get().strip(),
+            "hotkey": self._hotkey_candidate(),
             "supabase_enabled": bool(self.supabase_enabled_var.get()),
             "supabase_url": validate_supabase_url(self.supabase_url_var.get()),
             "supabase_key": self.supabase_key_var.get().strip(),
@@ -670,6 +691,14 @@ class SettingsDialog:
             "apns_device_key": apns_device_key,
             "last_connected_at": self.settings.last_connected_at,
         }
+
+    def _hotkey_candidate(self) -> str:
+        text = self.hotkey_var.get().strip()
+        try:
+            parse_hotkey(text)
+        except ValueError as exc:
+            raise ValueError(f"The global hotkey is not valid: {exc}") from exc
+        return text
 
     # -- Bluetooth tab ----------------------------------------------------- #
     def _bluetooth_support(self) -> tuple[bool, str]:

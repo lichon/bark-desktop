@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from ..platform.hotkey import parse_hotkey
 from ..tts.base import DEFAULT_TTS_PROVIDER, TTS_PROVIDERS
 from . import models
 
@@ -264,6 +265,8 @@ class Settings:
     message_route: str = DEFAULT_MESSAGE_ROUTE
     message_route_url: str = ""
     log_level: str = "info"
+    # Global shortcut that shows the main message window; "" disables it.
+    hotkey: str = "Ctrl+Alt+M"
     window_size: str | None = None
     warnings: list[str] = field(default_factory=list, repr=False, compare=False)
 
@@ -391,6 +394,11 @@ class Settings:
                         f"expected at most {MAX_ANCS_ADAPTER_NAME_LENGTH} characters"
                     )
                 return text
+            if name == "hotkey":
+                # Validate the grammar here so a bad settings.json falls back to
+                # the default instead of silently failing to register.
+                parse_hotkey(str(raw or ""))
+                return str(raw or "").strip()
             if name == "window_size":
                 if raw is None or raw == "":
                     return None

@@ -7,7 +7,7 @@ name = "bark-pc"
 version = "0.1.0"
 description = "Tray-first Windows desktop client that receives Bark push notifications"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Bark Desktop Client contributors" }]
 keywords = ["bark", "push", "notifications", "windows", "tray"]

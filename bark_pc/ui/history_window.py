@@ -93,6 +93,10 @@ class HistoryWindow:
         self.window.resizable(False, False)
         self.window.protocol("WM_DELETE_WINDOW", self.hide)
 
+        # Esc is the title-bar X: it hides the window instead of quitting.
+        # Bound on the Toplevel so any widget inside the window triggers it.
+        self.window.bind("<Escape>", lambda _event: self.hide())
+
         self._offset = 0
         self._rows: dict[str, Notification] = {}
         self._selected: Notification | None = None

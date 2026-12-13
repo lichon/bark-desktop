@@ -50,6 +50,9 @@ SILENCE_CHOICES = {
 # variable, but the label only shows a single clipped line so it never wraps.
 STATUS_MAX_CHARS = 48
 
+# Muted description labels wrap at this width instead of widening the dialog.
+HINT_WRAP = 360
+
 
 def _one_line_status(text: str) -> str:
     """Collapse whitespace and cap a status message to one line."""
@@ -83,22 +86,22 @@ class SettingsDialog:
         """Size the window to its widgets so no control is ever clipped."""
         self.window.update_idletasks()
         width = self.window.winfo_reqwidth()
-        height = min(self.window.winfo_reqheight() + 80, self.window.winfo_screenheight() - 80)
+        height = min(self.window.winfo_reqheight(), self.window.winfo_screenheight() - 80)
         x = max(0, (self.window.winfo_screenwidth() - width) // 2)
         y = max(0, (self.window.winfo_screenheight() - height) // 2)
         self.window.geometry(f"{width}x{height}+{x}+{y}")
 
     # -- layout ------------------------------------------------------------ #
     def _build(self) -> None:
-        container = ttk.Frame(self.window, padding=10)
+        container = ttk.Frame(self.window, padding=8)
         container.pack(fill="both", expand=True)
 
         self.notebook = ttk.Notebook(container)
         self.notebook.pack(fill="both", expand=True)
-        connection = ttk.Frame(self.notebook, padding=(12, 10))
-        bluetooth = ttk.Frame(self.notebook, padding=(12, 10))
-        notifications = ttk.Frame(self.notebook, padding=(12, 10))
-        maintenance = ttk.Frame(self.notebook, padding=(12, 10))
+        connection = ttk.Frame(self.notebook, padding=(10, 8))
+        bluetooth = ttk.Frame(self.notebook, padding=(10, 8))
+        notifications = ttk.Frame(self.notebook, padding=(10, 8))
+        maintenance = ttk.Frame(self.notebook, padding=(10, 8))
         self.notebook.add(connection, text="Connection")
         self.notebook.add(bluetooth, text="Bluetooth")
         self.notebook.add(notifications, text="Notifications")
@@ -110,10 +113,10 @@ class SettingsDialog:
         self._build_maintenance_tab(maintenance)
 
         self.status_label = ttk.Label(container, text="", style="Muted.TLabel")
-        self.status_label.pack(anchor="w", pady=(6, 0))
+        self.status_label.pack(anchor="w", pady=(4, 0))
 
         buttons = ttk.Frame(container)
-        buttons.pack(fill="x", pady=(8, 0))
+        buttons.pack(fill="x", pady=(6, 0))
         ttk.Button(buttons, text="Cancel", command=self.close).pack(side="right")
         ttk.Button(buttons, text="Save", style="Accent.TButton", command=self._save).pack(
             side="right", padx=(0, 8)
@@ -142,7 +145,7 @@ class SettingsDialog:
         self.supabase_enabled_var = tk.BooleanVar()
         ttk.Checkbutton(
             tab,
-            text="Receive broadcasts from a Supabase Realtime room",
+            text="Receive broadcasts from a Realtime room",
             variable=self.supabase_enabled_var,
             command=self._toggle_supabase_fields,
         ).grid(row=5, column=0, columnspan=2, sticky="w")
@@ -168,7 +171,7 @@ class SettingsDialog:
         self.supabase_topic_entry.grid(row=8, column=1, sticky="ew")
         ttk.Label(
             tab,
-            text="For example https://project.supabase.co",
+            text="e.g. https://project.supabase.co",
             style="Muted.TLabel",
         ).grid(row=9, column=0, columnspan=2, sticky="w")
 
@@ -199,19 +202,11 @@ class SettingsDialog:
         self.route_url_entry = ttk.Entry(tab, textvariable=self.route_url_var, width=34)
         self.route_url_entry.grid(row=13, column=1, sticky="ew", pady=2)
 
-        route_actions = ttk.Frame(tab)
-        route_actions.grid(row=14, column=0, columnspan=2, sticky="w", pady=(2, 0))
-        ttk.Label(
-            route_actions,
-            text="For example https://api.day.app/<device_key>",
-            style="Muted.TLabel",
-        ).pack(side="left")
-
         ttk.Label(
             tab,
-            text="Leave it empty to push to this device's own device key.",
+            text="e.g. https://api.day.app/<device_key>; empty = this device",
             style="Muted.TLabel",
-        ).grid(row=15, column=0, columnspan=2, sticky="w")
+        ).grid(row=14, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
         # Only the input column grows: labels keep the left edge, entries run
         # all the way to the window's right edge.
@@ -227,32 +222,32 @@ class SettingsDialog:
         self._ancs_notice = ""
 
         ttk.Label(tab, text="Bluetooth audio", style="Subtitle.TLabel").grid(
-            row=0, column=0, columnspan=2, sticky="w", pady=(0, 4)
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 2)
         )
         self.bluetooth_var = tk.BooleanVar()
         self.bluetooth_check = ttk.Checkbutton(
             tab,
-            text="Use this PC as a Bluetooth speaker (A2DP sink)",
+            text="Use this PC as a Bluetooth speaker (A2DP)",
             variable=self.bluetooth_var,
             command=self._toggle_bluetooth_fields,
         )
         self.bluetooth_check.grid(row=1, column=0, columnspan=2, sticky="w")
 
-        ttk.Label(tab, text="Paired device").grid(row=2, column=0, sticky="w", pady=(4, 0))
+        ttk.Label(tab, text="Paired device").grid(row=2, column=0, sticky="w", pady=(2, 0))
         self.bluetooth_device_var = tk.StringVar()
         self.bluetooth_combo = ttk.Combobox(
             tab,
             textvariable=self.bluetooth_device_var,
             state="disabled",
-            width=38,
+            width=24,
         )
-        self.bluetooth_combo.grid(row=2, column=1, sticky="ew", pady=(4, 0))
+        self.bluetooth_combo.grid(row=2, column=1, sticky="ew", pady=(2, 0))
         self.bluetooth_combo.bind(
             "<<ComboboxSelected>>", lambda _event: self._sync_bluetooth_buttons()
         )
 
         actions = ttk.Frame(tab)
-        actions.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        actions.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         self.bluetooth_refresh_button = ttk.Button(
             actions, text="Refresh", command=self._refresh_bluetooth_devices
         )
@@ -261,17 +256,13 @@ class SettingsDialog:
             actions, text="Connect", command=self._bluetooth_connect
         )
         self.bluetooth_connect_button.grid(row=0, column=1, sticky="w", padx=(6, 0))
-        self.bluetooth_disconnect_button = ttk.Button(
-            actions, text="Disconnect", command=self._bluetooth_disconnect
-        )
-        self.bluetooth_disconnect_button.grid(row=0, column=2, sticky="w", padx=(6, 0))
         ttk.Button(
             actions,
             text="Bluetooth settings",
             command=self._open_bluetooth_settings,
-        ).grid(row=0, column=3, sticky="w", padx=(6, 0))
+        ).grid(row=0, column=2, sticky="w", padx=(6, 0))
 
-        ttk.Label(tab, text="Status").grid(row=4, column=0, sticky="w", pady=(8, 0))
+        ttk.Label(tab, text="Status").grid(row=4, column=0, sticky="w", pady=(6, 0))
         self.bluetooth_status_var = tk.StringVar(value="Off")
         self.bluetooth_status_display_var = self._status_display(
             self.bluetooth_status_var
@@ -280,18 +271,20 @@ class SettingsDialog:
             tab,
             textvariable=self.bluetooth_status_display_var,
             style="Muted.TLabel",
-        ).grid(row=4, column=1, sticky="w", pady=(8, 0))
+        ).grid(row=4, column=1, sticky="w", pady=(6, 0))
 
         ttk.Label(
             tab,
-            text="Pair the phone in system first, then press Refresh.",
+            text="Pair the phone first, then press Refresh.",
             style="Muted.TLabel",
-        ).grid(row=5, column=0, columnspan=2, sticky="w", pady=(4, 0))
+            wraplength=HINT_WRAP,
+            justify="left",
+        ).grid(row=5, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
-        ttk.Separator(tab).grid(row=6, column=0, columnspan=2, sticky="ew", pady=10)
+        ttk.Separator(tab).grid(row=6, column=0, columnspan=2, sticky="ew", pady=8)
 
         ttk.Label(tab, text="iOS notifications (ANCS)", style="Subtitle.TLabel").grid(
-            row=7, column=0, columnspan=2, sticky="w", pady=(0, 4)
+            row=7, column=0, columnspan=2, sticky="w", pady=(0, 2)
         )
         self.ancs_var = tk.BooleanVar()
         self.ancs_check = ttk.Checkbutton(
@@ -303,22 +296,22 @@ class SettingsDialog:
         self.ancs_check.grid(row=8, column=0, columnspan=2, sticky="w")
 
         ttk.Label(tab, text="USB Bluetooth adapter").grid(
-            row=9, column=0, sticky="w", pady=(4, 0)
+            row=9, column=0, sticky="w", pady=(2, 0)
         )
         self.ancs_adapter_var = tk.StringVar()
         self.ancs_combo = ttk.Combobox(
             tab,
             textvariable=self.ancs_adapter_var,
             state="disabled",
-            width=38,
+            width=24,
         )
-        self.ancs_combo.grid(row=9, column=1, sticky="ew", pady=(4, 0))
+        self.ancs_combo.grid(row=9, column=1, sticky="ew", pady=(2, 0))
         self.ancs_combo.bind(
             "<<ComboboxSelected>>", lambda _event: self._sync_ancs_buttons()
         )
 
         ancs_actions = ttk.Frame(tab)
-        ancs_actions.grid(row=10, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        ancs_actions.grid(row=10, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         self.ancs_refresh_button = ttk.Button(
             ancs_actions, text="Refresh", command=self._refresh_ancs_adapters
         )
@@ -328,14 +321,14 @@ class SettingsDialog:
         )
         self.ancs_restart_button.grid(row=0, column=1, sticky="w", padx=(6, 0))
 
-        ttk.Label(tab, text="Status").grid(row=11, column=0, sticky="w", pady=(8, 0))
+        ttk.Label(tab, text="Status").grid(row=11, column=0, sticky="w", pady=(6, 0))
         self.ancs_status_var = tk.StringVar(value="Off")
         self.ancs_status_display_var = self._status_display(self.ancs_status_var)
         ttk.Label(
             tab,
             textvariable=self.ancs_status_display_var,
             style="Muted.TLabel",
-        ).grid(row=11, column=1, sticky="w", pady=(8, 0))
+        ).grid(row=11, column=1, sticky="w", pady=(6, 0))
 
         self.ancs_hint_var = tk.StringVar(value=current_platform_note())
         ttk.Label(
@@ -343,7 +336,7 @@ class SettingsDialog:
             textvariable=self.ancs_hint_var,
             style="Muted.TLabel",
             justify="left",
-        ).grid(row=12, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        ).grid(row=12, column=0, columnspan=2, sticky="w", pady=(2, 0))
         tab.columnconfigure(1, weight=1)
 
     def _status_display(self, source: tk.StringVar) -> tk.StringVar:
@@ -388,7 +381,7 @@ class SettingsDialog:
         self.hide_preview_var = tk.BooleanVar()
         ttk.Checkbutton(
             tab,
-            text='Hide preview text (show "New notification" instead)',
+            text='Hide preview text (show "New notification")',
             variable=self.hide_preview_var,
         ).grid(row=7, column=0, columnspan=2, sticky="w")
         ttk.Label(tab, text="Silence notifications").grid(
@@ -436,46 +429,40 @@ class SettingsDialog:
         self.tts_unlocked_var = tk.BooleanVar()
         ttk.Checkbutton(
             tab,
-            text="Only read aloud while the screen is unlocked",
+            text="Only speak while the screen is unlocked",
             variable=self.tts_unlocked_var,
         ).grid(row=13, column=0, columnspan=2, sticky="w")
         ttk.Button(tab, text="Test voice", command=self._test_voice).grid(
-            row=14, column=0, sticky="w", pady=(6, 0)
+            row=14, column=0, sticky="w", pady=(4, 0)
         )
 
         tab.columnconfigure(1, weight=1)
 
     def _build_maintenance_tab(self, tab: ttk.Frame) -> None:
         ttk.Label(tab, text="Maintenance", style="Subtitle.TLabel").grid(
-            row=0, column=0, columnspan=2, sticky="w", pady=(0, 4)
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 2)
         )
-        ttk.Label(
-            tab,
-            text="Check the server, re-activate this device, collect logs for support",
-            style="Muted.TLabel",
-            justify="left",
-        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 8))
         actions = ttk.Frame(tab)
         actions.grid(row=2, column=0, columnspan=2, sticky="ew")
         actions.columnconfigure(0, weight=1)
         actions.columnconfigure(1, weight=1)
         ttk.Button(actions, text="Check connection", command=self._check_connection).grid(
-            row=0, column=0, sticky="ew", pady=2
+            row=0, column=0, sticky="ew", pady=1
         )
         ttk.Button(actions, text="Export diagnostics", command=self._export).grid(
-            row=0, column=1, sticky="ew", padx=(6, 0), pady=2
+            row=0, column=1, sticky="ew", padx=(6, 0), pady=1
         )
         ttk.Button(actions, text="Re-activate", command=self._reactivate).grid(
-            row=1, column=0, sticky="ew", pady=2
+            row=1, column=0, sticky="ew", pady=1
         )
         ttk.Button(actions, text="Remove all data", command=self._remove_all).grid(
-            row=1, column=1, sticky="ew", padx=(6, 0), pady=2
+            row=1, column=1, sticky="ew", padx=(6, 0), pady=1
         )
 
-        ttk.Separator(tab).grid(row=3, column=0, columnspan=2, sticky="ew", pady=(10, 6))
+        ttk.Separator(tab).grid(row=3, column=0, columnspan=2, sticky="ew", pady=(8, 4))
 
         ttk.Label(tab, text="Startup", style="Subtitle.TLabel").grid(
-            row=4, column=0, columnspan=2, sticky="w", pady=(0, 4)
+            row=4, column=0, columnspan=2, sticky="w", pady=(0, 2)
         )
         self.autostart_var = tk.BooleanVar()
         ttk.Checkbutton(
@@ -483,17 +470,11 @@ class SettingsDialog:
             text="Start on user login (no admin rights)",
             variable=self.autostart_var,
         ).grid(row=5, column=0, columnspan=2, sticky="w")
-        ttk.Label(
-            tab,
-            text="Adds a per-user entry to the Windows Run key for the current program path.",
-            style="Muted.TLabel",
-            justify="left",
-        ).grid(row=6, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
-        ttk.Separator(tab).grid(row=7, column=0, columnspan=2, sticky="ew", pady=(10, 6))
+        ttk.Separator(tab).grid(row=7, column=0, columnspan=2, sticky="ew", pady=(8, 4))
 
         ttk.Label(tab, text="Global hotkey", style="Subtitle.TLabel").grid(
-            row=8, column=0, columnspan=2, sticky="w", pady=(0, 4)
+            row=8, column=0, columnspan=2, sticky="w", pady=(0, 2)
         )
         ttk.Label(tab, text="Shortcut").grid(row=9, column=0, sticky="w")
         self.hotkey_var = tk.StringVar()
@@ -502,16 +483,16 @@ class SettingsDialog:
         )
         ttk.Label(
             tab,
-            text="Shows the message window from anywhere, e.g. Ctrl+Alt+M. "
-            "Leave empty to disable.",
+            text="e.g. Ctrl+Alt+M. Empty disables.",
             style="Muted.TLabel",
             justify="left",
+            wraplength=HINT_WRAP,
         ).grid(row=10, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
-        ttk.Separator(tab).grid(row=11, column=0, columnspan=2, sticky="ew", pady=(10, 6))
+        ttk.Separator(tab).grid(row=11, column=0, columnspan=2, sticky="ew", pady=(8, 4))
 
         ttk.Label(tab, text="Logging", style="Subtitle.TLabel").grid(
-            row=12, column=0, columnspan=2, sticky="w", pady=(0, 4)
+            row=12, column=0, columnspan=2, sticky="w", pady=(0, 2)
         )
         ttk.Label(tab, text="Log level").grid(row=13, column=0, sticky="w")
         self.log_level_var = tk.StringVar(value="info")
@@ -524,15 +505,16 @@ class SettingsDialog:
         ).grid(row=13, column=1, sticky="w")
         ttk.Label(
             tab,
-            text="Debug also records every outbound HTTP request and response.",
+            text="Debug also logs every HTTP request.",
             style="Muted.TLabel",
             justify="left",
+            wraplength=HINT_WRAP,
         ).grid(row=14, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
-        ttk.Separator(tab).grid(row=15, column=0, columnspan=2, sticky="ew", pady=(10, 6))
+        ttk.Separator(tab).grid(row=15, column=0, columnspan=2, sticky="ew", pady=(8, 4))
 
         ttk.Label(tab, text="APNs device (activation)", style="Subtitle.TLabel").grid(
-            row=16, column=0, columnspan=2, sticky="w", pady=(0, 4)
+            row=16, column=0, columnspan=2, sticky="w", pady=(0, 2)
         )
         ttk.Label(tab, text="Service URL").grid(row=17, column=0, sticky="w")
         self.apns_device_url_var = tk.StringVar()
@@ -546,10 +528,11 @@ class SettingsDialog:
         ).grid(row=18, column=1, sticky="ew", pady=2)
         ttk.Label(
             tab,
-            text="Needed for first-time activation and re-activation.\n"
-            "For example https://project.supabase.co/functions/v1/apns-device",
+            text="Needed only for activation.\n"
+            "e.g. https://project.supabase.co/functions/v1/apns-device",
             style="Muted.TLabel",
             justify="left",
+            wraplength=470,
         ).grid(row=19, column=0, columnspan=2, sticky="w", pady=(2, 0))
         tab.columnconfigure(1, weight=1)
 
@@ -786,18 +769,14 @@ class SettingsDialog:
     def _toggle_bluetooth_fields(self) -> None:
         self._sync_bluetooth_buttons()
 
-    def _sync_bluetooth_buttons(self, state: SinkState | None = None) -> None:
+    def _sync_bluetooth_buttons(self) -> None:
         enabled = bool(self.bluetooth_var.get())
         has_device = bool(self._bt_devices)
-        active = True if state is None else state.is_running
         self.bluetooth_combo.configure(
             state="readonly" if enabled and has_device else "disabled"
         )
         self.bluetooth_connect_button.configure(
             state="normal" if enabled and has_device else "disabled"
-        )
-        self.bluetooth_disconnect_button.configure(
-            state="normal" if enabled and active else "disabled"
         )
 
     def _schedule_bluetooth_poll(self) -> None:
@@ -836,7 +815,7 @@ class SettingsDialog:
         if state.status is SinkStatus.OFF and self._bluetooth_notice:
             text = self._bluetooth_notice
         self.bluetooth_status_var.set(text)
-        self._sync_bluetooth_buttons(state)
+        self._sync_bluetooth_buttons()
 
         if not self._ancs_loaded and self.ancs_var.get():
             self._refresh_ancs_adapters()
@@ -875,17 +854,6 @@ class SettingsDialog:
             messagebox.showerror("Bluetooth speaker", str(exc), parent=self.window)
             return
         self.bluetooth_status_var.set(f"Connecting to {device.label}…")
-
-    def _bluetooth_disconnect(self) -> None:
-        disconnect = getattr(self.controller, "bluetooth_disconnect", None)
-        if disconnect is None:
-            return
-        try:
-            disconnect()
-        except Exception as exc:  # pragma: no cover - defensive
-            messagebox.showerror("Bluetooth speaker", str(exc), parent=self.window)
-            return
-        self.bluetooth_status_var.set("Disconnecting…")
 
     def _open_bluetooth_settings(self) -> None:
         opener = getattr(self.controller, "open_bluetooth_settings", None)
@@ -1054,7 +1022,6 @@ class SettingsDialog:
             except Exception:  # pragma: no cover - callback isolation
                 logger.exception("settings saved callback failed")
         self.status_label.configure(text="Settings saved.")
-        self.close()
 
     def _test_voice(self) -> None:
         """Speak a sample line with the values currently in the dialog."""

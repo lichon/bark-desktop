@@ -1,11 +1,18 @@
 #!/usr/bin/env python
-"""End-to-end: Esc hides the main message window.
+"""End-to-end: Esc hides the main message window, the hotkey toggles it.
 
 Builds a real Tk root plus a real `HistoryWindow` backed by a real (temporary)
 SQLite database, shows it, then synthesises a physical Escape keypress with
 `event_generate` from inside the message list and from inside the composer
 entry.  The window must end up withdrawn (the same as clicking the title bar's
 X), and `show()` must bring it back.
+
+`toggle()` is the global-hotkey path: it must hide a window that is already in
+front and bring back a withdrawn one.  `show()` must put the caret in the
+compose bar so the user can type a message straight away.
+
+Every list refresh (a new message arriving, or the window being shown) must
+select the newest message, so the detail pane never sits on a stale row.
 
     .venv/Scripts/python scripts/e2e/history_escape.py
 """
@@ -51,6 +58,11 @@ def press_escape(root: tk.Misc, widget, keysym: str = "Escape") -> None:
     pump(root)
 
 
+def newest(window: HistoryWindow) -> Notification | None:
+    selection = window.tree.selection()
+    return window._rows.get(selection[0]) if selection else None
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = tk.Tk()
@@ -65,6 +77,30 @@ def main() -> int:
                 pump(root)
                 check(window.window.state() == "normal", "window is visible after show()")
                 check(len(window.tree.get_children()) == 1, "stored notification is listed")
+                latest = newest(window)
+                check(
+                    latest is not None and latest.title == "Hello",
+                    "show() selects the only stored message",
+                )
+
+                db.insert_notification(
+                    Notification(title="Newer", body="second message", source_server="local")
+                )
+                window.refresh()
+                pump(root)
+                latest = newest(window)
+                check(
+                    latest is not None and latest.title == "Newer",
+                    "refresh() selects the newest message",
+                )
+                check(
+                    window.detail_title.cget("text") == "Newer",
+                    "the detail pane follows the auto-selection",
+                )
+                check(
+                    latest is not None and latest.read_at is None,
+                    "auto-selection does not mark the message read",
+                )
 
                 press_escape(root, window.tree)
                 check(
@@ -75,6 +111,30 @@ def main() -> int:
                 window.show()
                 pump(root)
                 check(window.window.state() == "normal", "show() unhides it again")
+                check(
+                    window.window.focus_get() is window.message_entry,
+                    "show() focuses the compose bar",
+                )
+
+                window.toggle()
+                pump(root)
+                check(
+                    window.window.state() == "withdrawn",
+                    "toggle() hides the window when it is in front",
+                )
+                check(not window.is_visible(), "hidden window reports is_visible() False")
+
+                window.toggle()
+                pump(root)
+                check(
+                    window.window.state() == "normal",
+                    "toggle() brings the window back",
+                )
+                check(window.is_visible(), "shown window reports is_visible() True")
+                check(
+                    window.window.focus_get() is window.message_entry,
+                    "toggle() focuses the compose bar",
+                )
 
                 press_escape(root, window.message_entry)
                 check(

@@ -243,7 +243,20 @@ class HistoryWindow:
         self._rows.clear()
         self._offset = 0
         self._load_page()
+        self._select_latest()
         self._update_status()
+
+    def _select_latest(self) -> None:
+        """Select the newest message; the list is ordered newest first."""
+        items = self.tree.get_children()
+        if not items:
+            self._selected = None
+            self._clear_detail()
+            return
+        self.tree.selection_set(items[0])
+        self.tree.see(items[0])
+        # Render now instead of waiting for the queued <<TreeviewSelect>> event.
+        self._on_select()
 
     def _load_page(self, *, select_first: bool = True) -> None:
         rows = self.db.list_notifications(limit=PAGE_SIZE, offset=self._offset)
@@ -649,9 +662,25 @@ class HistoryWindow:
         self.window.lift()
         self.window.focus_force()
         self.refresh()
+        # Ready to type: the compose bar, not the list, holds the caret.
+        self.message_entry.focus_set()
 
     def hide(self) -> None:
         self.window.withdraw()
+
+    def is_visible(self) -> bool:
+        """Whether the window is on screen (not hidden and not minimised)."""
+        try:
+            return bool(self.window.winfo_viewable()) and self.window.state() == "normal"
+        except Exception:  # pragma: no cover - stale window
+            return False
+
+    def toggle(self) -> None:
+        """Show the window, or hide it when it is already in front."""
+        if self.is_visible():
+            self.hide()
+        else:
+            self.show()
 
     def destroy(self) -> None:
         try:

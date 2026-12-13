@@ -359,9 +359,16 @@ class BarkApp:
         self.hotkey.register(self.settings.hotkey)
 
     def _on_global_hotkey(self) -> None:
-        # Runs on the hotkey pump thread; hop onto the Tk thread to show the
+        # Runs on the hotkey pump thread; hop onto the Tk thread to toggle the
         # main message window.
-        self._on_ui(self.open_history)
+        self._on_ui(self.toggle_history)
+
+    def toggle_history(self) -> None:
+        """Hotkey action: bring the message window up, or hide it when in front."""
+        if self.history_window is None:
+            self.open_history()
+        else:
+            self.history_window.toggle()
 
     def _on_ui(self, func) -> None:
         if self.shell is not None:
